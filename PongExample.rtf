@@ -1,0 +1,539 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2822
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 \
+package javiergs;\
+\
+import java.io.IOException;\
+import java.io.ObjectInputStream;\
+import java.io.ObjectOutputStream;\
+import java.net.Socket;\
+\
+public class Client implements Runnable \{\
+	\
+	private static final String IP = "localhost";\
+	private static final int PORT = 8888;\
+	\
+	private final ObjectOutputStream outputStream;\
+	private final ObjectInputStream inputStream;\
+	private boolean isReady;\
+	\
+	public Client() throws IOException \{\
+		Socket socket = new Socket(IP, PORT);\
+		outputStream = new ObjectOutputStream(socket.getOutputStream());\
+		inputStream = new ObjectInputStream(socket.getInputStream());\
+		isReady = true;\
+	\}\
+	\
+	@Override\
+	public void run() \{\
+		while (true) \{\
+			try \{\
+				Thread.sleep(1000 / 30);\
+				receive();\
+				send();\
+			\} catch (Exception e) \{\
+				//throw new RuntimeException(e);\
+			\}\
+		\}\
+	\}\
+	\
+	private void send() throws IOException \{\
+		PongData pongData = PongBrain.getInstance().getPongData().clone();\
+		outputStream.writeObject(pongData);\
+		outputStream.flush();\
+	\}\
+	\
+	private void receive() \{\
+		try \{\
+			PongData pongData = (PongData) inputStream.readObject();\
+			PongBrain.getInstance().setServerPlayerY(pongData.getServerPlayerY());\
+			// create an engine for the pong game, i,e, the ball position logic\
+		\} catch (Exception e) \{\
+			throw new RuntimeException(e);\
+		\}\
+	\}\
+	\
+	public boolean isReady() \{\
+		return isReady;\
+	\}\
+	\
+\}\
+\
+\
+package javiergs;\
+\
+public class PongBrain \{\
+	\
+	public static final int SERVER = 0;\
+	public static final int CLIENT = 1;\
+	public static final int RIGHT = 0;\
+	public static final int LEFT = 1;\
+	\
+	private static PongBrain instance;\
+	\
+	private PongData pongData;\
+	\
+	private PongBrain() \{\
+		pongData = new PongData(400,300, 250, 250, RIGHT, SERVER);\
+	\}\
+	\
+	public static PongBrain getInstance() \{\
+		if (instance == null) \{\
+			instance = new PongBrain();\
+		\}\
+		return instance;\
+	\}\
+	\
+	public int getBallX() \{\
+		return pongData.getBallX();\
+	\}\
+	\
+	public void setBallX(int ballX) \{\
+		pongData.setBallX(ballX);\
+	\}\
+	\
+	public int getBallY() \{\
+		return pongData.getBallY();\
+	\}\
+	\
+	public void setBallY(int ballY) \{\
+		pongData.setBallY(ballY);\
+	\}\
+	\
+	public int getClientPlayerY() \{\
+		return pongData.getClientPlayerY();\
+	\}\
+	\
+	public int getServerPlayerY() \{\
+		return pongData.getServerPlayerY();\
+	\}\
+	\
+	public int getWhoAmI() \{\
+		return pongData.getWhoAmI();\
+	\}\
+	\
+	public void setClientPlayerY(int y) \{\
+		pongData.setClientPlayerY(y);\
+	\}\
+	\
+	public void setServerPlayerY(int y) \{\
+		pongData.setServerPlayerY(y);\
+	\}\
+	\
+	public void moveBall() \{\
+		if (pongData.getDirection() == RIGHT)\
+			pongData.setBallX(pongData.getBallX() + 10);\
+		else\
+			pongData.setBallX(pongData.getBallX() - 10);\
+		if (pongData.getBallX() >= 800 || pongData.getBallX() <= 0)\
+			pongData.setBallX(400);\
+		if (collision()) \{\
+			pongData.setDirection((pongData.getDirection() == RIGHT) ? LEFT : RIGHT);\
+		\}\
+	\}\
+	\
+	private boolean collision() \{\
+		if (pongData.getBallX() == 20 &&\
+			  pongData.getBallY() >= pongData.getServerPlayerY() &&\
+			  pongData.getBallY() <= pongData.getServerPlayerY() + 50)\
+			return true;\
+		if (pongData.getBallX() == 780 &&\
+			  pongData.getBallY() >= pongData.getClientPlayerY() &&\
+			  pongData.getBallY() <= pongData.getClientPlayerY() + 50)\
+			return true;\
+		return false;\
+	\}\
+	\
+	public void setWhoAmI(int client) \{\
+		pongData.setWhoAmI(client);\
+	\}\
+	\
+	public PongData getPongData() \{\
+		return pongData;\
+	\}\
+	\
+\}\
+\
+package javiergs;\
+\
+import java.io.Serializable;\
+\
+public class PongData implements Serializable \{\
+	\
+	private int ballX;\
+	private int ballY;\
+	private int clientPlayerY;\
+	private int serverPlayerY;\
+	private int direction;\
+	private int whoIAm;\
+	\
+	public PongData(int ballX, int ballY,\
+									int clientPlayerY, int serverPlayerY,\
+									int direction, int whoIAm) \{\
+		this.ballX = ballX;\
+		this.ballY = ballY;\
+		this.clientPlayerY = clientPlayerY;\
+		this.serverPlayerY = serverPlayerY;\
+		this.direction = direction;\
+		this.whoIAm = whoIAm;\
+	\}\
+	\
+	public PongData() \{\
+		this(0, 0, 0, 0, 0, 0);\
+	\}\
+	\
+	public String toString() \{\
+		return "Ball: (" + ballX + ", " + ballY + ") " +\
+			"Client: " + clientPlayerY + " " +\
+			"Server: " + serverPlayerY + " " +\
+			"Direction: " + direction + " " +\
+			"WhoAmI: " + whoIAm;\
+	\}\
+	\
+	public int getBallX() \{\
+		return ballX;\
+	\}\
+	\
+	public int getBallY() \{\
+		return ballY;\
+	\}\
+	\
+	public int getClientPlayerY() \{\
+		return clientPlayerY;\
+	\}\
+	\
+	public int getServerPlayerY() \{return serverPlayerY;\}\
+	\
+	public int getWhoAmI() \{\
+		return whoIAm;\
+	\}\
+	\
+	public void setClientPlayerY(int y) \{\
+		clientPlayerY = y;\
+	\}\
+	\
+	public void setServerPlayerY(int y) \{\
+		serverPlayerY = y;\
+	\}\
+	\
+	public void setWhoAmI(int w) \{\
+		whoIAm = w;\
+	\}\
+	\
+	public void setBallX(int ballX) \{this.ballX = ballX;\}\
+	\
+	public void setBallY(int ballY) \{this.ballY = ballY;\}\
+	\
+	public void setDirection(int direction) \{this.direction = direction;\}\
+	\
+	public void setWhoIAm(int whoIAm) \{this.whoIAm = whoIAm;\}\
+	\
+	public int getDirection() \{return direction;\}\
+	\
+	public PongData clone() \{\
+		return new PongData(ballX, ballY, clientPlayerY, serverPlayerY, direction, whoIAm);\
+	\}\
+	\
+\}\
+\
+ package javiergs;\
+\
+import javax.swing.*;\
+import java.awt.*;\
+import java.io.IOException;\
+\
+/**\
+ * Main class for the Pong Game Client.\
+ * It creates the GUI, starts the client and connect to server.\
+ *\
+ * @author javiergs\
+ * @version 1.0\
+ */\
+public class PongGameClient extends JFrame \{\
+	\
+	public PongGameClient() \{\
+		setLayout(new GridLayout(1, 1));\
+		PongPanel gamePanel = new PongPanel();\
+		add(gamePanel);\
+	\}\
+	\
+	public static void main(String[] args) \{\
+		PongGameClient pongGame = new PongGameClient();\
+		// look and feel\
+		try \{\
+			UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());\
+		\} catch (Exception e) \{\
+			e.printStackTrace();\
+		\}\
+		// Connect to the server\
+		message("Client starting ....", JOptionPane.INFORMATION_MESSAGE);\
+		try \{\
+			pongGame.connect();\
+		\} catch (IOException e) \{\
+			message("Client cannot connected.", JOptionPane.ERROR_MESSAGE);\
+			System.exit(1);\
+		\}\
+		message ("Client connected.", JOptionPane.INFORMATION_MESSAGE);\
+		// Create the GUI\
+		pongGame.setTitle("Pong Game Client | An Example of TCP Sockets in Java");\
+		pongGame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);\
+		pongGame.setSize(800, 600);\
+		pongGame.setResizable(false);\
+		pongGame.setLocation(800, 0);\
+		pongGame.setVisible(true);\
+	\}\
+	\
+	protected void connect() throws IOException \{\
+		PongBrain.getInstance().setWhoAmI(PongBrain.CLIENT);\
+		Client client = new Client();\
+		if (client.isReady()) \{\
+			Thread thread = new Thread(client);\
+			thread.start();\
+		\}\
+	\}\
+	\
+	private static void message (String text, int icon) \{\
+		JOptionPane.showMessageDialog(null, text, "Client", icon);\
+	\}\
+	\
+\}\
+\
+\
+package javiergs;\
+\
+import javax.swing.*;\
+import java.awt.*;\
+import java.io.IOException;\
+\
+/**\
+ * Main class for the Pong Game Server.\
+ * It creates the GUI and starts the server.\
+ *\
+ * @author javiergs\
+ * @version 1.0\
+ */\
+public class PongGameServer extends JFrame \{\
+	\
+	public PongGameServer() \{\
+		setLayout(new GridLayout(1, 1));\
+		PongPanel gamePanel = new PongPanel();\
+		add(gamePanel);\
+	\}\
+	\
+	public static void main (String[] args) \{\
+		PongGameServer pongGame = new PongGameServer();\
+		// look and feel\
+		try \{\
+			UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());\
+		\} catch (Exception e) \{\
+			e.printStackTrace();\
+		\}\
+		// Start server\
+		message("Server starting ....", JOptionPane.INFORMATION_MESSAGE);\
+		try \{\
+			pongGame.connect();\
+		\} catch (IOException e) \{\
+			message("Server cannot run.", JOptionPane.ERROR_MESSAGE);\
+			System.exit(1);\
+		\}\
+		message("Server connected.", JOptionPane.INFORMATION_MESSAGE);\
+		// Create the GUI\
+		pongGame.setTitle("Pong Game Server | An Example of TCP Sockets in Java");\
+		pongGame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);\
+		pongGame.setSize(800, 600);\
+		pongGame.setResizable(false);\
+		pongGame.setLocation(0, 0);\
+		pongGame.setVisible(true);\
+	\}\
+	\
+	private void connect () throws IOException \{\
+		PongBrain.getInstance().setWhoAmI(PongBrain.SERVER);\
+		Server server = new Server();\
+		if (server.isReady()) \{\
+			Thread thread = new Thread(server);\
+			thread.start();\
+		\}\
+	\}\
+	\
+	private static void message (String text, int icon) \{\
+		JOptionPane.showMessageDialog(null, text, "Server", icon);\
+	\}\
+	\
+\}\
+\
+package javiergs;\
+\
+import javax.swing.*;\
+import java.awt.*;\
+import java.awt.event.ActionEvent;\
+import java.awt.event.ActionListener;\
+import java.awt.event.MouseEvent;\
+import java.awt.event.MouseMotionListener;\
+\
+\
+/**\
+ * This class is a simple JPanel that will be used to display the Bars and Ball.\
+ *\
+ * @author javiergs\
+ * @version 1.0\
+ */\
+public class PongPanel extends JPanel implements ActionListener,MouseMotionListener \{\
+	\
+	public PongPanel() \{\
+		addMouseMotionListener(this);\
+		setBackground(new Color(172, 248, 199));\
+		Timer timer = new Timer(1000/30, this);\
+		timer.start();\
+	\}\
+	\
+	@Override\
+	public void paintComponent(Graphics g) \{\
+		super.paintComponent(g);\
+		drawCenterLine(g);\
+		drawBall(g);\
+		drawClientPlayer(g);\
+		drawServerPlayer(g);\
+\
+	\
+	\}\
+	\
+	private void drawCenterLine(Graphics g) \{\
+		g.setColor(Color.WHITE);\
+		// make dashed line\
+		Graphics2D g2d = (Graphics2D) g;\
+		float[] dash1 = \{10.0f\};\
+		BasicStroke dashed = new BasicStroke(\
+			1.0f,\
+			BasicStroke.CAP_BUTT,\
+			BasicStroke.JOIN_MITER,\
+			10.0f,\
+			dash1,\
+			0.0f);\
+		g2d.setStroke(dashed);\
+		g.drawLine(400, 0, 400, 600);\
+		g2d.setStroke(new BasicStroke());\
+	\}\
+	\
+	private void drawClientPlayer(Graphics g) \{\
+		int y = PongBrain.getInstance().getClientPlayerY();\
+		if (PongBrain.getInstance().getWhoAmI() == PongBrain.CLIENT)\
+			g.setColor(Color.DARK_GRAY);\
+		else\
+			g.setColor(Color.WHITE);\
+		g.fillRect(780, y, 10, 50);\
+	\}\
+	\
+	private void drawServerPlayer(Graphics g) \{\
+\
+		int y = PongBrain.getInstance().getServerPlayerY();\
+		if (PongBrain.getInstance().getWhoAmI() == PongBrain.SERVER)\
+		 g.setColor(Color.DARK_GRAY);\
+		else\
+			g.setColor(Color.WHITE);\
+			g.fillRect(10, y, 10, 50);\
+	\}\
+	\
+	private void drawBall(Graphics g) \{\
+		int x = PongBrain.getInstance().getBallX();\
+		int y = PongBrain.getInstance().getBallY();\
+		if (x == 400)\
+			g.setColor(new Color(172, 248, 199));\
+		else if (PongBrain.getInstance().getWhoAmI() == PongBrain.SERVER && x <= 400 ||\
+			       PongBrain.getInstance().getWhoAmI() == PongBrain.CLIENT && x >= 400)\
+			g.setColor(Color.DARK_GRAY);\
+		else\
+			g.setColor(Color.WHITE);\
+		g.fillRect (x - 5, y - 5, 10, 10);\
+	\}\
+	\
+	@Override\
+	public Dimension getPreferredSize() \{\
+		return new Dimension(800, 600);\
+	\}\
+	\
+	@Override\
+	public void mouseDragged(MouseEvent e) \{\
+	\
+	\}\
+	\
+	@Override\
+	public void mouseMoved(MouseEvent e) \{\
+		if (PongBrain.getInstance().getWhoAmI() == PongBrain.CLIENT)\
+			PongBrain.getInstance().setClientPlayerY(e.getY());\
+		else\
+			PongBrain.getInstance().setServerPlayerY(e.getY());\
+		repaint();\
+	\}\
+	\
+	\
+	@Override\
+	public void actionPerformed(ActionEvent e) \{\
+		PongBrain.getInstance().moveBall();\
+		repaint();\
+	\}\
+\}\
+\
+package javiergs;\
+\
+import java.io.IOException;\
+import java.io.ObjectInputStream;\
+import java.io.ObjectOutputStream;\
+import java.net.ServerSocket;\
+import java.net.Socket;\
+\
+public class Server implements Runnable \{\
+	\
+	private static final int PORT = 8888;\
+	\
+	private final ObjectOutputStream outputStream;\
+	private final ObjectInputStream inputStream;\
+	private boolean isReady;\
+	\
+	\
+	public Server() throws IOException \{\
+		ServerSocket serverSocket = new ServerSocket(PORT);\
+		Socket clientSocket = serverSocket.accept();\
+		outputStream = new ObjectOutputStream(clientSocket.getOutputStream());\
+		inputStream = new ObjectInputStream(clientSocket.getInputStream());\
+		isReady = true;\
+	\}\
+	\
+	@Override\
+	public void run() \{\
+		while (true) \{\
+			try \{\
+				Thread.sleep(1000 / 30);\
+				send();\
+				receive();\
+			\} catch (Exception e) \{\
+				// throw new RuntimeException(e);\
+			\}\
+		\}\
+	\}\
+	\
+	private void send() throws IOException \{\
+		PongData pongData = PongBrain.getInstance().getPongData().clone();\
+		outputStream.writeObject(pongData);\
+		outputStream.flush();\
+	\}\
+	\
+	private void receive() \{\
+		try \{\
+			PongData pongData = (PongData) inputStream.readObject();\
+			PongBrain.getInstance().setClientPlayerY(pongData.getClientPlayerY());\
+			// create an engine for the pong game, i,e, the ball position logic\
+		\} catch (Exception e) \{\
+			throw new RuntimeException(e);\
+		\}\
+	\}\
+	\
+	public boolean isReady() \{\
+		return isReady;\
+	\}\
+	\
+\}}
